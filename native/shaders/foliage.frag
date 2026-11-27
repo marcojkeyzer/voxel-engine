@@ -21,6 +21,10 @@ void main() {
   float dist = length(vWorld - uCamPos.xyz);
   float fade = 1.0 - smoothstep(20.0, 260.0, dist);
 
+  /* Trunks (high roughness, low sway) stay smooth; leaves and blades get
+     leaf-scale relief. */
+  float detailAmt = smoothstep(0.83, 0.62, vMat.x);
+
   /* Break up perfectly smooth surfaces with detail noise. */
   vec3 q = vWorld * 2.2;
   float e = 0.06;
@@ -29,7 +33,7 @@ void main() {
                   vs_fbm3(q + vec3(0.0, e, 0.0), 2) - n0,
                   vs_fbm3(q + vec3(0.0, 0.0, e), 2) - n0);
   grad -= n * dot(grad, n);
-  n = normalize(n - grad * 2.4 * fade);
+  n = normalize(n - grad * 2.4 * fade * detailAmt);
 
   float clump = vs_fbm3(vWorld * 0.6, 2);
   float leaf = vs_fbm3(vWorld * 4.0, 2);

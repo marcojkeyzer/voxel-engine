@@ -183,6 +183,10 @@ static void setup_scene(vs_app* a, float aspect) {
   s->prev_view_proj = s->view_proj;
 
   float intensity = vs_clampf(sun.y * 2.8f + 0.10f, 0.0f, 4.0f);
+  /* Auto-expose: a sunset is physically much dimmer than noon, so open the
+     virtual shutter as the sun sinks instead of crushing the shadows to black. */
+  float day = vs_clampf(sun.y * 2.5f + 0.15f, 0.0f, 1.0f);
+  float exposure = a->cfg.exposure * (1.0f + (1.0f - day) * 1.9f);
   float warm = vs_clampf(1.0f - sun.y * 1.55f, 0.0f, 1.0f);
   vec3 sun_color = v3lerp(v3(1.0f, 0.96f, 0.90f), v3(1.0f, 0.56f, 0.27f), warm);
 
@@ -193,7 +197,7 @@ static void setup_scene(vs_app* a, float aspect) {
 
   s->cam_pos = v4(eye.x, eye.y, eye.z, (float)a->time);
   s->sun_dir = v4(sun.x, sun.y, sun.z, intensity);
-  s->sun_color = v4(sun_color.x, sun_color.y, sun_color.z, a->cfg.exposure);
+  s->sun_color = v4(sun_color.x, sun_color.y, sun_color.z, exposure);
   s->sky_zenith = v4(zenith.x, zenith.y, zenith.z, 0.55f);
   s->sky_horizon = v4(horizon.x, horizon.y, horizon.z, 0.55f);
   s->fog = v4(a->cfg.fog_density, 0.00085f, 0.0f, 1.0f);
