@@ -1,0 +1,45 @@
+#include "noise.glsl"
+
+layout(local_size_x = 64) in;
+
+struct BuildReq {
+  vec4 originSize;  /* x, z, unused, unused */
+  vec4 params;      /* x = split start, y = split end, z = page, w = spacing */
+  uint page;
+  uint pad0, pad1, pad2;
+};
+
+layout(std430, binding = 5) readonly buffer Builds { BuildReq reqs[]; };
+layout(std430, binding = 3) writeonly buffer Pool { float heights[]; };
+
+uniform uint uBuildCount;
+
+#define GRID 64u
+#define VERTS 65u
+#define PAGE_VERTS 4225u
+
+void main() {
+  uint gid = gl_GlobalInvocationID.x;
+  uint total = uBuildCount * PAGE_VERTS;
+  if (gid >= total) return;
+
+  uint ri = gid / PAGE_VERTS;
+  uint vi = gid % PAGE_VERTS;
+  BuildReq r = reqs[ri];
+
+  uint gx = vi % VERTS;
+  uint gz = vi / VERTS;
+  float spacing = r.params.w;
+  vec2 xz = vec2(r.originSize.x + float(gx) * spacing,
+                 r.originSize.y + float(gz) * spacing);
+
+  float h = vs_terrain_height(xz);
+
+  /* Quantise to voxels. The quantum is global, so a coarse LOD's vertices land
+     on exactly the same heights as the fine LOD's vertices at the same spot,
+     which is what makes the LOD nesting crack free. */
+  float q = uT.x;
+  h = floor(h / q + 0.5) * q;
+
+  heights[r.page * PAGE_VERTS + vi] = h;
+}

@@ -4,3 +4,7 @@ node_modules/
 screenshots/
 test-results/
 referenceImages/
+native/voxelscape
+native/**/*.o
+native/**/*.obj
+native/test/gltest

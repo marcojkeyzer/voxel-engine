@@ -1,0 +1,46 @@
+#include "noise.glsl"
+
+layout(local_size_x = 64) in;
+
+layout(std430, binding = 5) readonly buffer ProbePts { vec4 pts[]; };
+layout(std430, binding = 3) writeonly buffer ProbeOut { vec4 vals[]; };
+
+uniform uint uCount;
+uniform int uMode;
+
+void main() {
+  uint i = gl_GlobalInvocationID.x;
+  if (i >= uCount) return;
+  vec2 p = pts[i].xy;
+  vec4 v = vec4(0.0);
+  if (uMode == 0) {
+    /* Dump perlin internals. */
+    vec2 fl = floor(p);
+    ivec2 ii = ivec2(fl) & 255;
+    vec2 f = p - fl;
+    float u = vs_fade(f.x);
+    float w = vs_fade(f.y);
+    uint a = perm_at(perm_at(uint(ii.x)) + uint(ii.y));
+    uint b = perm_at(perm_at(uint(ii.x + 1)) + uint(ii.y));
+    uint c = perm_at(perm_at(uint(ii.x)) + uint(ii.y + 1));
+    uint d = perm_at(perm_at(uint(ii.x + 1)) + uint(ii.y + 1));
+    v = vec4(float(a), float(b), float(c), float(d));
+  } else if (uMode == 1) {
+    vec2 fl = floor(p);
+    vec2 f = p - fl;
+    v = vec4(f.x, f.y, vs_fade(f.x), vs_fade(f.y));
+  } else if (uMode == 2) {
+    v = vec4(vs_perlin(p), 0.0, 0.0, 0.0);
+  } else if (uMode == 3) {
+    v = vec4(vs_terrain_height(p), 0.0, 0.0, 0.0);
+  } else if (uMode == 4) {
+    v = vec4(vs_fbm(p, 6), vs_ridged(p, 7), 0.0, 0.0);
+  } else if (uMode == 5) {
+    v = vec4(float(perm_at(0u)), float(perm_at(1u)), float(perm_at(2u)), float(perm_at(3u)));
+  } else {
+    vec2 fl = floor(p);
+    ivec2 ii = ivec2(fl) & 255;
+    v = vec4(float(ii.x), float(ii.y), float(perm_at(uint(ii.x))), float(perm_at(uint(ii.y))));
+  }
+  vals[i] = v;
+}
