@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0b0d0c" />
+  <title>Voxelscape — volumetric voxel landscape engine</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="view" aria-label="Voxelscape 3D viewport"></canvas>
+
+  <div id="hud" class="hud">
+    <div class="hud-top">
+      <div class="brand">
+        <span class="brand-mark"></span>
+        <span>VOXELSCAPE</span>
+        <span class="brand-sub">volumetric landscape engine</span>
+      </div>
+      <div class="stats" id="stats">
+        <div><span id="stat-fps">--</span> fps</div>
+        <div><span id="stat-ms">--</span> ms</div>
+        <div><span id="stat-res">--</span></div>
+        <div><span id="stat-instances">--</span> instances</div>
+        <div><span id="stat-pos">--</span></div>
+      </div>
+    </div>
+    <div class="crosshair" id="crosshair"></div>
+    <div class="hud-bottom">
+      <div id="hint" class="hint">
+        <b>Click</b> to capture mouse · <b>WASD</b> move · <b>Shift</b> sprint · <b>Space</b> jump / fly up · <b>F</b> fly · <b>Tab</b> editor
+      </div>
+      <div class="weather" id="weather">Clear skies · 10:30</div>
+    </div>
+  </div>
+
+  <aside id="editor" class="editor" aria-hidden="true">
+    <header class="editor-head">
+      <div>
+        <h1>World Editor</h1>
+        <p>Live-tune the landscape and rendering.</p>
+      </div>
+      <button id="editor-close" class="icon-btn" title="Close editor (Tab)">×</button>
+    </header>
+
+    <div class="editor-scroll">
+      <section class="group">
+        <h2>Presets</h2>
+        <div class="preset-row" id="presets">
+          <button data-preset="low">Low</button>
+          <button data-preset="medium">Medium</button>
+          <button data-preset="high" class="active">High</button>
+          <button data-preset="ultra">Ultra</button>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2>Atmosphere</h2>
+        <label class="control">
+          <span>Time of day <output id="out-time">10.5</output></span>
+          <input id="in-time" type="range" min="0" max="24" step="0.05" value="10.5" />
+        </label>
+        <label class="control">
+          <span>Sun intensity <output id="out-sun">1.00</output></span>
+          <input id="in-sun" type="range" min="0" max="2.5" step="0.01" value="1" />
+        </label>
+        <label class="control">
+          <span>Fog density <output id="out-fog">0.00012</output></span>
+          <input id="in-fog" type="range" min="0" max="0.0007" step="0.00001" value="0.00012" />
+        </label>
+        <label class="control">
+          <span>Cloud cover <output id="out-cloud">0.55</output></span>
+          <input id="in-cloud" type="range" min="0" max="1" step="0.01" value="0.55" />
+        </label>
+        <label class="control">
+          <span>Exposure <output id="out-exposure">1.00</output></span>
+          <input id="in-exposure" type="range" min="0.2" max="2.5" step="0.01" value="1" />
+        </label>
+      </section>
+
+      <section class="group">
+        <h2>Wind &amp; foliage</h2>
+        <label class="control">
+          <span>Wind strength <output id="out-wind">0.40</output></span>
+          <input id="in-wind" type="range" min="0" max="1.5" step="0.01" value="0.4" />
+        </label>
+        <label class="control">
+          <span>Wind speed <output id="out-windspeed">1.00</output></span>
+          <input id="in-windspeed" type="range" min="0" max="3" step="0.01" value="1" />
+        </label>
+        <label class="control">
+          <span>Gustiness <output id="out-gust">0.70</output></span>
+          <input id="in-gust" type="range" min="0" max="1" step="0.01" value="0.7" />
+        </label>
+        <label class="control">
+          <span>Wind direction <output id="out-winddir">54°</output></span>
+          <input id="in-winddir" type="range" min="0" max="360" step="1" value="54" />
+        </label>
+        <label class="control">
+          <span>Grass density <output id="out-grass">1.00</output></span>
+          <input id="in-grass" type="range" min="0" max="1.5" step="0.01" value="1" />
+        </label>
+        <label class="control">
+          <span>Tree density <output id="out-trees">1.00</output></span>
+          <input id="in-trees" type="range" min="0" max="1.5" step="0.01" value="1" />
+        </label>
+      </section>
+
+      <section class="group">
+        <h2>Rendering</h2>
+        <label class="control">
+          <span>Render scale <output id="out-scale">0.75</output></span>
+          <input id="in-scale" type="range" min="0.4" max="1.5" step="0.05" value="0.75" />
+        </label>
+        <label class="control">
+          <span>View distance <output id="out-view">12000</output></span>
+          <input id="in-view" type="range" min="2000" max="16000" step="100" value="12000" />
+        </label>
+        <label class="control">
+          <span>Voxel size <output id="out-voxel">0.50</output></span>
+          <input id="in-voxel" type="range" min="0.2" max="2" step="0.05" value="0.5" />
+        </label>
+        <label class="check"><input id="in-shadows" type="checkbox" checked /> <span>Terrain shadows</span></label>
+        <label class="check"><input id="in-bloom" type="checkbox" checked /> <span>Bloom</span></label>
+        <label class="check"><input id="in-fly" type="checkbox" /> <span>Fly mode</span></label>
+      </section>
+
+      <section class="group">
+        <h2>World</h2>
+        <label class="control seed-row">
+          <span>Seed</span>
+          <div class="seed-input">
+            <input id="in-seed" type="number" min="0" max="999999" step="1" value="1337" />
+            <button id="btn-regenerate" class="primary">Regenerate</button>
+          </div>
+        </label>
+        <div class="button-row">
+          <button id="btn-save">Save settings</button>
+          <button id="btn-reset">Reset</button>
+          <button id="btn-screenshot">Screenshot</button>
+        </div>
+        <p class="small">Terrain is regenerated in a worker. Foliage is rebuilt when density changes.</p>
+      </section>
+    </div>
+  </aside>
+
+  <div id="loading" class="loading">
+    <div class="loading-inner">
+      <div class="loading-mark"></div>
+      <h1>VOXELSCAPE</h1>
+      <p id="loading-text">Raising continents…</p>
+      <div class="bar"><div id="loading-bar"></div></div>
+      <div class="loading-meta" id="loading-meta">generating heightfield</div>
+    </div>
+  </div>
+
+  <div id="error" class="error" hidden>
+    <div class="error-card">
+      <h2>Engine error</h2>
+      <pre id="error-text"></pre>
+      <button id="error-close">Dismiss</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

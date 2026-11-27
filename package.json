@@ -1,0 +1,16 @@
+{
+  "name": "voxelscape",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Volumetric voxel landscape engine with ray-marched terrain, hierarchical LOD, wind-driven foliage and an in-game editor.",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "vista": "node scripts/vista.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}
