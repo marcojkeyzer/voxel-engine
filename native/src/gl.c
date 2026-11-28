@@ -1,5 +1,7 @@
 #include "gl.h"
 #include <time.h>
+#include <unistd.h>
+#include <sys/stat.h>
 #include <zlib.h>
 
 double vs_now(void) {
@@ -25,12 +27,51 @@ char* vs_read_file(const char* path, size_t* out_size) {
 }
 
 /* --------------------------------------------------------------- shaders */
-static const char* shader_dir = "native/shaders";
+static char shader_dir[4096] = "native/shaders";
+static bool shader_dir_ready = false;
 
-void vs_set_shader_dir(const char* dir) { shader_dir = dir; }
+void vs_set_shader_dir(const char* dir) {
+  snprintf(shader_dir, sizeof shader_dir, "%s", dir ? dir : "native/shaders");
+  shader_dir_ready = true;
+}
+
+/* Find the shaders next to the executable so the binary works from any cwd. */
+static void init_shader_dir(void) {
+  if (shader_dir_ready) return;
+  shader_dir_ready = true;
+  char exe[4000];
+  ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+  if (n <= 0) return;
+  exe[n] = 0;
+  char* slash = strrchr(exe, '/');
+  if (!slash) return;
+  *slash = 0;
+  char probe[4096];
+  snprintf(probe, sizeof probe, "%s/shaders/scene.glsl", exe);
+  size_t size = 0;
+  char* raw = vs_read_file(probe, &size);
+  if (!raw) return;
+  free(raw);
+  snprintf(shader_dir, sizeof shader_dir, "%s/shaders", exe);
+}
+
+/* Read a shader by bare name from the resolved shader dir, falling back to the
+   literal path (which is how the old repo-root invocation worked). */
+static char* read_shader(const char* path, char* resolved, size_t resolved_size,
+                         size_t* out_size) {
+  init_shader_dir();
+  const char* base = strrchr(path, '/');
+  base = base ? base + 1 : path;
+  snprintf(resolved, resolved_size, "%s/%s", shader_dir, base);
+  char* buf = vs_read_file(resolved, out_size);
+  if (buf) return buf;
+  snprintf(resolved, resolved_size, "%s", path);
+  return vs_read_file(path, out_size);
+}
 
 /* Expand `#include "name"` one level (recursively up to depth 4). */
 static char* expand_includes(const char* src, int depth) {
+  init_shader_dir();
   size_t cap = strlen(src) + 4096;
   size_t len = 0;
   char* out = (char*)malloc(cap);
@@ -46,7 +87,7 @@ static char* expand_includes(const char* src, int depth) {
           if (nl > 250) nl = 250;
           memcpy(name, q + 1, nl);
           name[nl] = 0;
-          char path[512];
+          char path[4400];
           snprintf(path, sizeof path, "%s/%s", shader_dir, name);
           size_t ilen = 0;
           char* inc = vs_read_file(path, &ilen);
@@ -97,8 +138,9 @@ static GLuint build_program(const char* paths[3], GLenum types[3], const char* d
   for (int i = 0; i < 3; i++) {
     if (!paths[i]) continue;
     size_t size = 0;
-    char* raw = vs_read_file(paths[i], &size);
-    if (!raw) { fprintf(stderr, "[shader] cannot read %s\n", paths[i]); return 0; }
+    char resolved[4352];
+    char* raw = read_shader(paths[i], resolved, sizeof resolved, &size);
+    if (!raw) { fprintf(stderr, "[shader] cannot read %s (tried %s)\n", paths[i], resolved); return 0; }
     char* expanded = expand_includes(raw, 0);
     free(raw);
     char* src;
@@ -262,7 +304,22 @@ static void png_chunk(FILE* f, const char* type, const void* data, size_t len) {
   put_u32(f, crc ^ 0xffffffffu);
 }
 
+/* Create missing parent directories so --out screenshots/foo.png works. */
+static void ensure_parent_dirs(const char* path) {
+  char tmp[4096];
+  size_t n = strlen(path);
+  if (n == 0 || n >= sizeof tmp) return;
+  memcpy(tmp, path, n + 1);
+  for (char* p = tmp + 1; *p; p++) {
+    if (*p != '/') continue;
+    *p = 0;
+    mkdir(tmp, 0777);
+    *p = '/';
+  }
+}
+
 bool vs_write_png(const char* path, int w, int h, const uint8_t* rgba) {
+  ensure_parent_dirs(path);
   crc_init();
   size_t row = (size_t)w * 4 + 1;
   size_t raw_size = row * (size_t)h;
@@ -302,6 +359,7 @@ bool vs_write_png(const char* path, int w, int h, const uint8_t* rgba) {
 }
 
 bool vs_write_bmp(const char* path, int w, int h, const uint8_t* rgba) {
+  ensure_parent_dirs(path);
   FILE* f = fopen(path, "wb");
   if (!f) return false;
   size_t row = ((size_t)w * 3 + 3) & ~(size_t)3;

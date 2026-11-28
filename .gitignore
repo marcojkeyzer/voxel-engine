@@ -8,3 +8,4 @@ native/voxelscape
 native/**/*.o
 native/**/*.obj
 native/test/gltest
+native/**/*.d

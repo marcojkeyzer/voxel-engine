@@ -8,6 +8,7 @@ INC     := -Iinclude -Isrc
 LDFLAGS := -l:libglfw.so.3 -l:libGL.so.1 -lz -lm -lpthread
 SRC     := src/main.c src/gl.c src/noise.c src/terrain.c src/foliage.c src/render.c
 OBJ     := $(SRC:.c=.o)
+DEP     := $(OBJ:.o=.d)
 BIN     := voxelscape
 
 .PHONY: all clean run
@@ -18,10 +19,12 @@ $(BIN): $(OBJ)
 	$(CC) -o $@ $(OBJ) $(LDFLAGS)
 
 %.o: %.c
-	$(CC) $(CFLAGS) $(INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(INC) -MMD -MP -c $< -o $@
 
 run: $(BIN)
 	./$(BIN)
 
 clean:
-	rm -f $(OBJ) $(BIN)
+	rm -f $(OBJ) $(DEP) $(BIN)
+
+-include $(DEP)
